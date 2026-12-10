@@ -3,6 +3,7 @@ import os
 import re
 import secrets
 import sqlite3
+from collections import Counter
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -14,6 +15,7 @@ app.config.update(
     SECRET_KEY=os.environ.get("GYM_SECRET_KEY") or secrets.token_hex(32),
     DATABASE=Path(app.instance_path) / "gym.sqlite3",
     SESSION_COOKIE_SAMESITE="Lax",
+    DEMO=False,
 )
 SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 METHODS = ("Cash", "UPI", "Card", "Bank transfer")
@@ -49,7 +51,8 @@ def close_db(_error):
 def template_values():
     if "csrf" not in session:
         session["csrf"] = secrets.token_hex(32)
-    return {"csrf_token": session["csrf"], "today": date.today().isoformat()}
+    return {"csrf_token": session["csrf"], "today": date.today().isoformat(),
+            "demo_mode": app.config["DEMO"]}
 
 
 @app.before_request
@@ -108,9 +111,7 @@ def membership_status(period, today):
     return "Active"
 
 
-@app.get("/")
-def dashboard():
-    today = date.today()
+def member_records(today):
     members = db().execute(
         """
         SELECT members.*, current.starts, current.expires, plans.name AS plan
@@ -128,25 +129,83 @@ def dashboard():
         """,
         {"today": today.isoformat()},
     ).fetchall()
-    records = [
+    return [
         dict(row, status=membership_status(row, today) if row["expires"] else "No plan")
         for row in members
     ]
-    status = request.args.get("status", "")
+
+@app.get("/members")
+def dashboard():
+    records = member_records(date.today())
     query = request.args.get("q", "").strip()
+    statuses = request.args.getlist("status")
+    selected = next(iter(statuses), "")
+    if selected == "Current" or set(statuses) == {"Active", "Expiring soon"}:
+        selected = "Current"
+        statuses = ["Active", "Expiring soon"]
     visible = [
         item for item in records
-        if (status not in STATUSES or item["status"] == status)
+        if (not statuses or item["status"] in statuses)
         and (not query or query.casefold() in f'{item["name"]} {item["phone"]} {item["email"]}'.casefold())
     ]
-    stats = (
-        ("Total members", len(records), ""),
-        ("Active memberships", sum(r["status"] in ("Active", "Expiring soon") for r in records), "active"),
-        ("Expiring in 7 days", sum(r["status"] == "Expiring soon" for r in records), "soon"),
-        ("Expired memberships", sum(r["status"] == "Expired" for r in records), "expired"),
+    return render_template("dashboard.html", members=visible, statuses=STATUSES,
+                           status=selected, query=query)
+
+
+def month_offset(today, offset):
+    year, month = divmod(today.year * 12 + today.month - 1 + offset, 12)
+    return date(year, month + 1, 1)
+
+
+@app.get("/")
+def overview():
+    # Preserve directory URLs shared before the overview was introduced.
+    if "q" in request.args or "status" in request.args:
+        return redirect(url_for("dashboard", q=request.args.get("q", ""), status=request.args.getlist("status")))
+    today = date.today()
+    records = member_records(today)
+    counts = Counter(record["status"] for record in records)
+    current = month_offset(today, 0)
+    monthly = dict(db().execute(
+        """
+        SELECT substr(paid_on, 1, 7), SUM(amount) FROM payments
+        WHERE paid_on BETWEEN ? AND ?
+        GROUP BY substr(paid_on, 1, 7)
+        """,
+        (month_offset(today, -11).isoformat(), today.isoformat()),
+    ).fetchall())
+    months = [month_offset(today, offset) for offset in range(-11, 1)]
+    revenue = [
+        {"label": month.strftime("%b"), "full": month.strftime("%B %Y"),
+         "amount": monthly.get(month.isoformat()[:7], 0)}
+        for month in months
+    ]
+    recent = db().execute(
+        """
+        SELECT payments.*, members.id AS member_id, members.name AS member
+        FROM payments JOIN memberships ON memberships.id = payments.membership_id
+        JOIN members ON members.id = memberships.member_id
+        ORDER BY paid_on DESC, payments.id DESC LIMIT 4
+        """
+    ).fetchall()
+    expiries = sorted(
+        (r for r in records if r["status"] == "Expiring soon"), key=lambda row: row["expires"]
+    )[:5]
+    colors = ("#2d694e", "#b6d368", "#d89963", "#7189af", "#d8ddd0")
+    breakdown = [(label, counts[label], color) for label, color in zip(STATUSES, colors)]
+    segments = []
+    position = 0
+    for _, count, color in breakdown:
+        if count:
+            next_position = position + count * 100 / len(records)
+            segments.append(f"{color} {position:.4f}% {next_position:.4f}%")
+            position = next_position
+    return render_template(
+        "overview.html", date_label=today.strftime("%d %b %Y"), total=len(records),
+        active=counts["Active"] + counts["Expiring soon"], soon=counts["Expiring soon"],
+        collected=monthly.get(current.isoformat()[:7], 0), breakdown=breakdown,
+        ring=", ".join(segments) or "#e9ede3 0%, #e9ede3 100%", revenue=revenue, recent=recent, expiries=expiries,
     )
-    return render_template("dashboard.html", members=visible, stats=stats, statuses=STATUSES,
-                           status=status, query=query)
 
 
 @app.route("/members/new", methods=["GET", "POST"])
@@ -318,6 +377,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the Gym Membership Register.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=5000, type=int)
+    parser.add_argument("--demo", action="store_true", help="Use a separate database with sample records.")
     args = parser.parse_args()
+    if args.demo:
+        app.config.update(DEMO=True, DATABASE=Path(app.instance_path) / "demo.sqlite3")
     initialize()
+    if args.demo:
+        from demo import seed_demo
+        with app.app_context():
+            seed_demo(db())
     app.run(host=args.host, port=args.port)

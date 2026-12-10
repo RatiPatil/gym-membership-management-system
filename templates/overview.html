@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='overview.js') }}" defer></script>{% endblock %}
+{% block content %}
+<header class="overview-top">
+    <span>Overview</span><time datetime="{{ today }}">{{ date_label }}</time>
+</header>
+<section class="hero" aria-labelledby="welcome">
+    <div>
+        <h1 id="welcome">Gym overview</h1>
+        <p>Memberships, renewals and fees at a glance.</p>
+        <a class="button" href="{{ url_for('member_form') }}">+ New member</a>
+    </div>
+</section>
+<section class="stats overview-stats" aria-label="Key figures">
+    {% for label, value, symbol, tone, link in [
+        ('Total members', total, '◎', 'green', url_for('dashboard')),
+        ('Active memberships', active, '+', 'lime', url_for('dashboard', status='Current')),
+        ('Expiring in 7 days', soon, '◷', 'peach', url_for('dashboard', status='Expiring soon')),
+        ('Collected this month', collected|money, '₹', 'green', url_for('payments'))
+    ] %}
+    <a class="stat metric" href="{{ link }}">
+        <span class="metric-symbol {{ tone }}" aria-hidden="true">{{ symbol }}</span>
+        <span class="metric-copy"><span>{{ label }}</span><strong>{{ value }}</strong></span>
+        <span class="metric-arrow" aria-hidden="true">›</span>
+    </a>
+    {% endfor %}
+</section>
+<div class="analytics">
+    <section class="panel revenue-panel" aria-labelledby="revenue-title">
+        <div class="panel-header">
+            <div><h2 id="revenue-title">Fee collections</h2><p>Payments received by month</p></div>
+            <label class="sr-only" for="range">Chart period</label>
+            <select id="range" hidden>
+                <option value="3">Last 3 months</option>
+                <option value="6" selected>Last 6 months</option>
+                <option value="12">Last 12 months</option>
+            </select>
+        </div>
+        <div class="chart-summary">
+            <strong id="revenue-total">{{ revenue[-6:]|sum(attribute='amount')|money }}</strong>
+            <span id="revenue-caption" aria-live="polite">Last 6 months</span>
+        </div>
+        <div id="revenue-chart" class="revenue-chart" role="group" aria-label="Monthly fee totals">
+            {% set peak = (revenue[-6:]|map(attribute='amount')|max) or 1 %}
+            {% for month in revenue %}
+            <div class="bar-column" data-amount="{{ month.amount }}" data-month="{{ month.full }}"
+                 {% if loop.index <= 6 %}hidden{% endif %}>
+                <button class="bar-button" type="button" aria-label="{{ month.full }}: {{ month.amount|money }}"
+                        aria-pressed="false" title="{{ month.full }}: {{ month.amount|money }}">
+                    <span class="bar" style="--height: {{ month.amount * 100 / peak }}%"></span>
+                </button>
+                <span class="bar-label">{{ month.label }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    <section class="panel status-panel" aria-labelledby="status-title">
+        <div class="panel-header"><div><h2 id="status-title">Membership status</h2><p>Current status by member</p></div></div>
+        <div class="status-ring" style="--ring: {{ ring }}" aria-hidden="true"><div><strong>{{ total }}</strong><span>Members</span></div></div>
+        <ul class="legend">
+            {% for label, count, color in breakdown %}
+                <li><a href="{{ url_for('dashboard', status=label) }}"><i style="--swatch: {{ color }}" aria-hidden="true"></i><span>{{ label }}</span><strong>{{ count }}</strong></a></li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+<div class="analytics activity-grid">
+    <section class="panel activity-panel" aria-labelledby="renewals-title">
+        <div class="panel-header"><h2 id="renewals-title">Upcoming renewals</h2><a href="{{ url_for('dashboard', status='Expiring soon') }}">View all ›</a></div>
+        {% if expiries %}
+            <ul class="activity-list">
+            {% for member in expiries %}
+                <li><a href="{{ url_for('member_detail', member_id=member.id) }}">
+                    <span class="avatar" aria-hidden="true">{{ member.name[0]|upper }}</span>
+                    <span><strong>{{ member.name }}</strong><small>{{ member.plan }}</small></span>
+                    <span class="badge expiring-soon">{{ member.expires }}</span>
+                </a></li>
+            {% endfor %}
+            </ul>
+        {% else %}<div class="empty"><strong>No renewals due this week</strong><p>Memberships nearing expiry will appear here.</p></div>{% endif %}
+    </section>
+    <section class="panel activity-panel" aria-labelledby="activity-title">
+        <div class="panel-header"><h2 id="activity-title">Recent payments</h2><a href="{{ url_for('payments') }}">View all ›</a></div>
+        {% if recent %}
+            <ul class="activity-list">
+            {% for payment in recent %}
+                <li><a href="{{ url_for('member_detail', member_id=payment.member_id) }}">
+                    <span class="avatar" aria-hidden="true">₹</span>
+                    <span><strong>{{ payment.member }}</strong><small>{{ payment.method }} · {{ payment.paid_on }}</small></span>
+                    <strong class="paid-value">{{ payment.amount|money }}</strong>
+                </a></li>
+            {% endfor %}
+            </ul>
+        {% else %}<div class="empty"><strong>No payments recorded</strong><p>Payments appear here when you record a member’s fee.</p></div>{% endif %}
+    </section>
+</div>
+{% endblock %}

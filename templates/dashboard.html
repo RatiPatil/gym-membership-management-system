@@ -4,11 +4,6 @@
     <div><h1>Members</h1><p>Manage memberships and see who’s due to renew.</p></div>
     <a class="button" href="{{ url_for('member_form') }}">+ Add member</a>
 </header>
-<section class="stats" aria-label="Membership overview">
-    {% for label, count, tone in stats %}
-        <div class="stat {{ tone }}"><span>{{ label }}</span><strong>{{ count }}</strong></div>
-    {% endfor %}
-</section>
 <section class="panel" aria-labelledby="directory">
     <div class="panel-header">
         <h2 id="directory">Member directory</h2>
@@ -18,6 +13,7 @@
             <label class="sr-only" for="status">Membership status</label>
             <select id="status" name="status">
                 <option value="">All statuses</option>
+                <option value="Current" {% if status == "Current" %}selected{% endif %}>Current memberships</option>
                 {% for option in statuses %}
                     <option {% if status == option %}selected{% endif %}>{{ option }}</option>
                 {% endfor %}
