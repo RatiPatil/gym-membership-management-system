@@ -40,10 +40,12 @@ A fresh download starts with an empty register. To move existing records, stop t
 
 The default local server listens only on the computer running it. This take-home app assumes one trusted operator and has no account login. Keep the default local binding when using real member records.
 
-## Dashboard and demo mode
+## Dashboard, attendance, and reports
 
 The overview shows monthly fee collections, membership status, upcoming renewals, and recent payments. Pick a 3-, 6-, or 12-month range and select a month in the chart to see its total. Select a membership status to open the filtered directory.
 
-To try the dashboard with fictional records, run `app.py --demo` with the same Python executable used above. Demo mode uses `instance/demo.sqlite3`, a separate database from your real register. Launch without `--demo` to return to your own records.
+Use **Attendance** to check in a member with an active membership and review the daily log. Each member can check in once per day. **Payments → Outstanding fees** lists unpaid balances and links to the payment form. The **Members** and **Payments** pages can export their full lists to CSV.
+
+The app starts empty by default. To create five editable example members in an empty register, run `app.py --starter-records` with the same Python executable used above. This writes ordinary records to `instance/gym.sqlite3` and skips the import if the register already contains members. The overview calculates all figures from saved records.
 
 Images are bundled for offline use. The dashboard photo was generated for this project. The [plans photo is from Unsplash](https://images.unsplash.com/photo-1534438327276-14e5300c3a48).

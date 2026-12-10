@@ -1,21 +1,22 @@
 import argparse
+import csv
+import io
 import os
 import re
 import secrets
 import sqlite3
 from collections import Counter
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from flask import Flask, abort, flash, g, render_template, request, redirect, session, url_for
+from flask import Flask, Response, abort, flash, g, render_template, request, redirect, session, url_for
 
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=os.environ.get("GYM_SECRET_KEY") or secrets.token_hex(32),
     DATABASE=Path(app.instance_path) / "gym.sqlite3",
     SESSION_COOKIE_SAMESITE="Lax",
-    DEMO=False,
 )
 SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 METHODS = ("Cash", "UPI", "Card", "Bank transfer")
@@ -51,8 +52,7 @@ def close_db(_error):
 def template_values():
     if "csrf" not in session:
         session["csrf"] = secrets.token_hex(32)
-    return {"csrf_token": session["csrf"], "today": date.today().isoformat(),
-            "demo_mode": app.config["DEMO"]}
+    return {"csrf_token": session["csrf"], "today": date.today().isoformat()}
 
 
 @app.before_request
@@ -191,7 +191,7 @@ def overview():
     expiries = sorted(
         (r for r in records if r["status"] == "Expiring soon"), key=lambda row: row["expires"]
     )[:5]
-    colors = ("#2d694e", "#b6d368", "#d89963", "#7189af", "#d8ddd0")
+    colors = ("#6943bb", "#f0bf78", "#cc798d", "#7789c8", "#ddd5ed")
     breakdown = [(label, counts[label], color) for label, color in zip(STATUSES, colors)]
     segments = []
     position = 0
@@ -204,7 +204,7 @@ def overview():
         "overview.html", date_label=today.strftime("%d %b %Y"), total=len(records),
         active=counts["Active"] + counts["Expiring soon"], soon=counts["Expiring soon"],
         collected=monthly.get(current.isoformat()[:7], 0), breakdown=breakdown,
-        ring=", ".join(segments) or "#e9ede3 0%, #e9ede3 100%", revenue=revenue, recent=recent, expiries=expiries,
+        ring=", ".join(segments) or "#e9e3f2 0%, #e9e3f2 100%", revenue=revenue, recent=recent, expiries=expiries,
     )
 
 
@@ -320,9 +320,104 @@ def assign(member_id):
                            member=member, plans=rows, error=error, cancel=url_for("member_detail", member_id=member_id))
 
 
-@app.get("/payments")
-def payments():
+@app.get("/attendance")
+def attendance():
+    today = date.today()
+    selected_day = request.args.get("day", today.isoformat())
+    try:
+        selected_day = date.fromisoformat(selected_day).isoformat()
+    except ValueError:
+        abort(400, "Select a valid attendance date.")
+    if selected_day > today.isoformat():
+        abort(400, "Select today or a past date.")
+    visits = db().execute(
+        """
+        SELECT members.id, members.name, checkins.visit_time FROM checkins
+        JOIN members ON members.id = checkins.member_id
+        WHERE visit_day = ? ORDER BY visit_time DESC, members.name
+        """, (selected_day,)
+    ).fetchall()
+    visited = {visit["id"] for visit in visits}
+    available = [
+        member for member in member_records(today)
+        if member["status"] in ("Active", "Expiring soon") and member["id"] not in visited
+    ] if selected_day == today.isoformat() else []
+    return render_template("attendance.html", day=selected_day, visits=visits, available=available)
+
+
+@app.post("/attendance/check-in")
+def check_in():
+    now = datetime.now()
+    day = now.date().isoformat()
+    with db() as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO checkins (member_id, visit_day, visit_time)
+            SELECT member_id, ?, ? FROM memberships
+            WHERE CAST(member_id AS TEXT) = ? AND starts <= ? AND expires >= ?
+            LIMIT 1 ON CONFLICT (member_id, visit_day) DO NOTHING
+            """,
+            (day, now.strftime("%H:%M"), request.form.get("member", ""), day, day),
+        )
+    flash("Check-in recorded." if cursor.rowcount else "Check-in requires an active membership and is limited to one per day.")
+    return redirect(url_for("attendance"))
+
+
+def spreadsheet_text(value):
+    # Spreadsheet programs may interpret free-text cells as formulas.
+    if value and (value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n"))):
+        return "'" + value
+    return value
+
+
+def csv_download(filename, headings, rows):
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(headings)
+    writer.writerows(rows)
+    return Response(
+        "\ufeff" + output.getvalue(),
+        content_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/members.csv")
+def export_members():
+    rows = (
+        (item["id"], spreadsheet_text(item["name"]), spreadsheet_text(item["phone"]),
+         spreadsheet_text(item["email"]), spreadsheet_text(item["plan"]), item["expires"], item["status"])
+        for item in member_records(date.today())
+    )
+    return csv_download("members.csv", ("Member ID", "Name", "Phone", "Email", "Plan", "Expiry date", "Status"), rows)
+
+
+@app.get("/payments.csv")
+def export_payments():
+    rows = (
+        (row["member_id"], spreadsheet_text(row["member"]), spreadsheet_text(row["plan"]),
+         row["paid_on"], row["method"], f'{Decimal(row["amount"]) / 100:.2f}')
+        for row in payment_rows()
+    )
+    return csv_download("payments.csv", ("Member ID", "Name", "Plan", "Date", "Method", "Amount (INR)"), rows)
+
+
+@app.get("/balances")
+def balances():
     rows = db().execute(
+        """
+        SELECT periods.*, members.name AS member FROM (
+        """ + MEMBERSHIPS + """
+        ) periods JOIN members ON periods.member_id = members.id
+        WHERE periods.fee > periods.paid
+        ORDER BY periods.expires, members.name
+        """
+    ).fetchall()
+    return render_template("balances.html", balances=rows, total=sum(row["fee"] - row["paid"] for row in rows))
+
+
+def payment_rows():
+    return db().execute(
         """
         SELECT pay.*, members.id AS member_id, members.name AS member, plans.name AS plan
         FROM payments pay JOIN memberships m ON m.id = pay.membership_id
@@ -330,6 +425,11 @@ def payments():
         ORDER BY pay.paid_on DESC, pay.id DESC
         """
     ).fetchall()
+
+
+@app.get("/payments")
+def payments():
+    rows = payment_rows()
     return render_template("payments.html", payments=rows, total=sum(row["amount"] for row in rows))
 
 
@@ -377,13 +477,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the Gym Membership Register.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=5000, type=int)
-    parser.add_argument("--demo", action="store_true", help="Use a separate database with sample records.")
+    parser.add_argument("--starter-records", action="store_true", help="Add five example members to an empty register.")
     args = parser.parse_args()
-    if args.demo:
-        app.config.update(DEMO=True, DATABASE=Path(app.instance_path) / "demo.sqlite3")
     initialize()
-    if args.demo:
-        from demo import seed_demo
+    if args.starter_records:
+        from starter import add_starter_records
+
         with app.app_context():
-            seed_demo(db())
+            added = add_starter_records(db())
+        print("Added five starter members." if added else "The register already contains members.")
     app.run(host=args.host, port=args.port)

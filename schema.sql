@@ -28,3 +28,10 @@ CREATE TABLE IF NOT EXISTS payments (
     method TEXT NOT NULL CHECK (method IN ('Cash', 'UPI', 'Card', 'Bank transfer'))
 );
 CREATE INDEX IF NOT EXISTS payments_membership ON payments(membership_id);
+CREATE TABLE IF NOT EXISTS checkins (
+    member_id INTEGER NOT NULL REFERENCES members(id),
+    visit_day TEXT NOT NULL,
+    visit_time TEXT NOT NULL,
+    PRIMARY KEY (member_id, visit_day)
+);
+CREATE INDEX IF NOT EXISTS checkins_day ON checkins(visit_day);

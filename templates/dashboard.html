@@ -2,7 +2,7 @@
 {% block content %}
 <header class="page-header">
     <div><h1>Members</h1><p>Manage memberships and see who’s due to renew.</p></div>
-    <a class="button" href="{{ url_for('member_form') }}">+ Add member</a>
+    <div class="actions"><a class="button secondary" href="{{ url_for('export_members') }}">Export CSV</a><a class="button" href="{{ url_for('member_form') }}">+ Add member</a></div>
 </header>
 <section class="panel" aria-labelledby="directory">
     <div class="panel-header">

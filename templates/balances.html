@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Outstanding fees{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('payments') }}">← Payments</a>
+<header class="page-header"><div><h1>Outstanding fees</h1><p>Review unpaid balances by membership period.</p></div></header>
+<section class="panel" aria-label="Outstanding memberships">
+    <div class="panel-header"><h2>Outstanding total</h2><strong>{{ total|money }}</strong></div>
+    {% if balances %}
+        <div class="table-wrap"><table>
+            <thead><tr><th scope="col">Member</th><th scope="col">Plan</th><th scope="col">Expiry date</th><th scope="col">Balance</th><th scope="col">Payment</th></tr></thead>
+            <tbody>{% for item in balances %}<tr>
+                <td><a href="{{ url_for('member_detail', member_id=item.member_id) }}">{{ item.member }}</a></td>
+                <td>{{ item.plan }}</td><td>{{ item.expires }}</td><td>{{ (item.fee - item.paid)|money }}</td>
+                <td><a href="{{ url_for('payment_form', period_id=item.id) }}">Record payment</a></td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+    {% else %}<div class="empty"><strong>No outstanding fees</strong></div>{% endif %}
+</section>
+{% endblock %}
