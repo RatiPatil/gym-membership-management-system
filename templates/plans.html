@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Plans{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div><h1>Plans</h1><p>Set the duration and fee for each membership plan.</p></div>
+    <a class="button" href="{{ url_for('plan_form') }}">+ Add plan</a>
+</header>
+<section class="panel" aria-label="Membership plans">
+    {% if plans %}
+        <div class="table-wrap"><table>
+            <thead><tr><th scope="col">Plan name</th><th scope="col">Duration</th><th scope="col">Fee</th></tr></thead>
+            <tbody>{% for plan in plans %}<tr><td><strong>{{ plan.name }}</strong></td><td>{{ plan.days }} days</td><td>{{ plan.fee|money }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+    {% else %}<div class="empty"><strong>No plans yet</strong><p>Create a plan before assigning memberships.</p></div>{% endif %}
+</section>
+{% endblock %}

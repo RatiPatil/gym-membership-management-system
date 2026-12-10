@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% macro field(name, label, type='text', optional=false, attrs='') -%}
+    <label for="{{ name }}">{{ label }}{% if optional %} <span class="muted">(optional)</span>{% endif %}</label>
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}"
+           value="{{ request.form.get(name, values[name]|default('')) }}" {% if not optional %}required{% endif %} {{ attrs|safe }}>
+{%- endmacro %}
+{% block content %}
+<a class="back" href="{{ cancel }}">← Back</a>
+<header class="page-header">
+    <div><h1>{{ title }}</h1>{% if member %}<p>{{ member.name }}{% if kind == 'pay' %} · {{ period.plan }} · {{ balance|money }} outstanding{% endif %}</p>{% endif %}</div>
+</header>
+<section class="panel form-panel" aria-label="{{ title }}">
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% if kind == 'assign' and not plans %}
+        <p>Create a membership plan before assigning one to this member.</p>
+        <a class="button" href="{{ url_for('plan_form') }}">Add plan</a>
+    {% elif kind == 'pay' and balance <= 0 %}
+        <p>This membership has no outstanding fee.</p>
+        <a class="button secondary" href="{{ cancel }}">Back to member</a>
+    {% else %}
+        <form method="post" class="record-form">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            {% if kind == 'member' %}
+                {{ field('name', 'Full name', attrs='maxlength="100" autocomplete="name"') }}
+                {{ field('phone', 'Phone', 'tel', attrs='maxlength="30" autocomplete="tel"') }}
+                {{ field('email', 'Email', 'email', optional=true, attrs='maxlength="254" autocomplete="email"') }}
+            {% elif kind == 'plan' %}
+                {{ field('name', 'Plan name', attrs='maxlength="60"') }}
+                {{ field('days', 'Duration (days)', 'number', attrs='min="1" max="3650"') }}
+                {{ field('fee', 'Fee (₹)', 'number', attrs='min="0" max="9999999.99" step="0.01"') }}
+            {% elif kind == 'assign' %}
+                <label for="plan">Membership plan</label>
+                <select id="plan" name="plan" required>
+                    <option value="">Select a plan</option>
+                    {% for plan in plans %}
+                    <option value="{{ plan.id }}" {% if request.form.get('plan') == plan.id|string %}selected{% endif %}>{{ plan.name }} · {{ plan.days }} days · {{ plan.fee|money }}</option>
+                    {% endfor %}
+                </select>
+                {{ field('starts', 'Start date', 'date') }}
+            {% else %}
+                {{ field('amount', 'Payment amount (₹)', 'number', attrs='min="0.01" step="0.01"') }}
+                <label for="paid_on">Payment date</label>
+                <input required type="date" id="paid_on" name="paid_on" max="{{ today }}" value="{{ request.form.get('paid_on', values.paid_on) }}">
+                <label for="method">Payment method</label>
+                <select id="method" name="method" required>
+                    {% for method in methods %}
+                    <option {% if request.form.get('method') == method %}selected{% endif %}>{{ method }}</option>
+                    {% endfor %}
+                </select>
+            {% endif %}
+            <div class="actions"><button class="button">{{ title if kind in ('assign', 'pay') else 'Save' }}</button><a class="button secondary" href="{{ cancel }}">Cancel</a></div>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

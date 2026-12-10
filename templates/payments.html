@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Payments{% endblock %}
+{% block content %}
+<header class="page-header"><div><h1>Payments</h1><p>View payments recorded against member plans.</p></div></header>
+<section class="panel" aria-label="Payment history">
+    <div class="panel-header"><h2>Payment history</h2><strong>{{ total|money }} collected</strong></div>
+    {% set show_member = true %}
+    {% include "payment_table.html" %}
+</section>
+{% endblock %}

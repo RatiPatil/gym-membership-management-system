@@ -1,0 +1,9 @@
+{% if payments %}
+    <div class="table-wrap"><table>
+        <thead><tr>{% if show_member %}<th scope="col">Member</th>{% endif %}<th scope="col">Payment date</th><th scope="col">Plan</th><th scope="col">Method</th><th scope="col">Amount</th></tr></thead>
+        <tbody>{% for payment in payments %}<tr>
+            {% if show_member %}<td><a href="{{ url_for('member_detail', member_id=payment.member_id) }}">{{ payment.member }}</a></td>{% endif %}
+            <td>{{ payment.paid_on }}</td><td>{{ payment.plan }}</td><td>{{ payment.method }}</td><td>{{ payment.amount|money }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+{% else %}<div class="empty"><strong>No payments recorded</strong><p>Record a fee from a member’s membership history.</p></div>{% endif %}

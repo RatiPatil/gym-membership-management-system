@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ member.name }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('dashboard') }}">← Members</a>
+<header class="page-header">
+    <div><h1>{{ member.name }}</h1><p>{{ member.phone }}{% if member.email %} · {{ member.email }}{% endif %}</p></div>
+    <div class="actions">
+        <a class="button secondary" href="{{ url_for('member_form', member_id=member.id) }}">Edit member</a>
+        <a class="button" href="{{ url_for('assign', member_id=member.id) }}">Assign plan</a>
+    </div>
+</header>
+<section class="panel" aria-labelledby="membership-history">
+    <div class="panel-header"><h2 id="membership-history">Membership history</h2></div>
+    {% if memberships %}
+    <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Plan</th><th scope="col">Dates</th><th scope="col">Fee</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Payment</th></tr></thead>
+        <tbody>{% for period in memberships %}<tr>
+            <td><strong>{{ period.plan }}</strong><small><span class="badge {{ period.status|lower|replace(' ', '-') }}">{{ period.status }}</span></small></td>
+            <td>{{ period.starts }} to {{ period.expires }}</td>
+            <td>{{ period.fee|money }}</td><td>{{ period.paid|money }}</td><td>{{ (period.fee - period.paid)|money }}</td>
+            <td>{% if period.paid < period.fee %}<a href="{{ url_for('payment_form', period_id=period.id) }}">Record payment</a>{% elif period.fee %}Paid in full{% else %}No fee{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="empty"><strong>No plan assigned</strong><p>Assign a plan to calculate the expiry date and track fees.</p></div>{% endif %}
+</section>
+<section class="panel" aria-labelledby="payment-history">
+    <div class="panel-header"><h2 id="payment-history">Payment history</h2></div>
+    {% include "payment_table.html" %}
+</section>
+{% endblock %}

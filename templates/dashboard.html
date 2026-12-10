@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+    <div><h1>Members</h1><p>Manage memberships and see who’s due to renew.</p></div>
+    <a class="button" href="{{ url_for('member_form') }}">+ Add member</a>
+</header>
+<section class="stats" aria-label="Membership overview">
+    {% for label, count, tone in stats %}
+        <div class="stat {{ tone }}"><span>{{ label }}</span><strong>{{ count }}</strong></div>
+    {% endfor %}
+</section>
+<section class="panel" aria-labelledby="directory">
+    <div class="panel-header">
+        <h2 id="directory">Member directory</h2>
+        <form class="filters" method="get">
+            <label class="sr-only" for="q">Search members</label>
+            <input type="search" id="q" name="q" value="{{ query }}" placeholder="Search name, phone, email">
+            <label class="sr-only" for="status">Membership status</label>
+            <select id="status" name="status">
+                <option value="">All statuses</option>
+                {% for option in statuses %}
+                    <option {% if status == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+            </select>
+            <button class="button secondary">Filter</button>
+            {% if query or status %}<a href="{{ url_for('dashboard') }}">Clear</a>{% endif %}
+        </form>
+    </div>
+    {% if members %}
+        <div class="table-wrap"><table>
+            <thead><tr><th scope="col">Member</th><th scope="col">Plan</th><th scope="col">Expiry date</th><th scope="col">Status</th></tr></thead>
+            <tbody>{% for member in members %}<tr>
+                <td><a class="member-link" href="{{ url_for('member_detail', member_id=member.id) }}">{{ member.name }}</a><small>{{ member.phone }}</small></td>
+                <td>{{ member.plan or '—' }}</td><td>{{ member.expires or '—' }}</td>
+                <td><span class="badge {{ member.status|lower|replace(' ', '-') }}">{{ member.status }}</span></td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+    {% elif query or status %}
+        <div class="empty"><strong>No matching members</strong><p>Try a different search or status.</p></div>
+    {% else %}
+        <div class="empty"><strong>No members yet</strong><p>Add a member to start tracking their plan and fees.</p></div>
+    {% endif %}
+</section>
+{% endblock %}
