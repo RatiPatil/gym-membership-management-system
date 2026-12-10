@@ -35,3 +35,7 @@ CREATE TABLE IF NOT EXISTS checkins (
     PRIMARY KEY (member_id, visit_day)
 );
 CREATE INDEX IF NOT EXISTS checkins_day ON checkins(visit_day);
+CREATE TABLE IF NOT EXISTS app_settings (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);

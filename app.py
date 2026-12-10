@@ -14,7 +14,7 @@ from flask import Flask, Response, abort, flash, g, render_template, request, re
 
 app = Flask(__name__)
 app.config.update(
-    SECRET_KEY=os.environ.get("GYM_SECRET_KEY") or secrets.token_hex(32),
+    SECRET_KEY=os.environ.get("GYM_SECRET_KEY"),
     DATABASE=Path(app.instance_path) / "gym.sqlite3",
     SESSION_COOKIE_SAMESITE="Lax",
 )
@@ -61,6 +61,9 @@ def check_csrf():
         expected = session.get("csrf")
         submitted = request.form.get("csrf", "")
         if not expected or not secrets.compare_digest(expected.encode(), submitted.encode()):
+            if request.endpoint == "check_in":
+                flash("Your check-in form expired. Select the member and submit it again.")
+                return redirect(url_for("attendance"), code=303)
             abort(400, "Reload the form and try again.")
 
 
@@ -342,10 +345,14 @@ def attendance():
         member for member in member_records(today)
         if member["status"] in ("Active", "Expiring soon") and member["id"] not in visited
     ] if selected_day == today.isoformat() else []
-    return render_template("attendance.html", day=selected_day, visits=visits, available=available)
+    return (
+        render_template("attendance.html", day=selected_day, visits=visits, available=available),
+        {"Cache-Control": "no-store"},
+    )
 
 
 @app.post("/attendance/check-in")
+@app.post("/attendance")
 def check_in():
     now = datetime.now()
     day = now.date().isoformat()
@@ -360,7 +367,7 @@ def check_in():
             (day, now.strftime("%H:%M"), request.form.get("member", ""), day, day),
         )
     flash("Check-in recorded." if cursor.rowcount else "Check-in requires an active membership and is limited to one per day.")
-    return redirect(url_for("attendance"))
+    return redirect(url_for("attendance"), code=303)
 
 
 def spreadsheet_text(value):
@@ -470,7 +477,19 @@ def payment_form(period_id):
 
 def initialize():
     with app.app_context():
-        db().executescript(SCHEMA)
+        connection = db()
+        connection.executescript(SCHEMA)
+        if not app.secret_key:
+            with connection:
+                connection.execute(
+                    "INSERT INTO app_settings (name, value) VALUES ('session_key', ?) "
+                    "ON CONFLICT (name) DO NOTHING",
+                    (secrets.token_hex(32),),
+                )
+                key = connection.execute(
+                    "SELECT value FROM app_settings WHERE name = 'session_key'"
+                ).fetchone()[0]
+            app.secret_key = key
 
 
 if __name__ == "__main__":
