@@ -22,7 +22,7 @@ python3 -m venv .venv
 .venv/bin/python app.py
 ```
 
-Open http://127.0.0.1:5000 on that computer. Stop the server with Ctrl+C. Internet access is needed to install Flask. After installation, the app runs offline.
+Open http://127.0.0.1:5000 on that computer and sign in with the operator account below. Stop the server with Ctrl+C. Internet access is needed to install Flask. After installation, the app runs offline.
 
 ## Use the register
 
@@ -38,7 +38,17 @@ To renew, assign another membership period starting after the previous one ends.
 
 A fresh download starts with an empty register. To move existing records, stop the app and copy `instance/gym.sqlite3` into the `instance` folder of the new checkout before launching. Create the folder if needed. The database is excluded from Git because it can contain members’ contact details and payment history.
 
-The default local server listens only on the computer running it. This take-home app assumes one trusted operator and has no account login. Keep the default local binding when using real member records.
+## Operator login
+
+The built-in account is intended for a local demo. The username is `admin` and the password is `Iron!Orbit-94-Violet`. The app stores a password hash and provides a sign-out button. There is no account registration.
+
+Keep the default local binding when using real member records. The default demo credentials are public. To use a private password, generate a hash using the Python executable in your virtual environment:
+
+```sh
+python -c "from getpass import getpass; from werkzeug.security import generate_password_hash; print(generate_password_hash(getpass()))"
+```
+
+Set the resulting hash as `GYM_ADMIN_PASSWORD_HASH` in the terminal before starting the app. In Windows CMD, use `set "GYM_ADMIN_PASSWORD_HASH=PASTE_HASH_HERE"`. On macOS or Linux, use `export GYM_ADMIN_PASSWORD_HASH='PASTE_HASH_HERE'`. Restart the app to apply it.
 
 ## Dashboard, attendance, and reports
 

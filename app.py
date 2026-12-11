@@ -11,14 +11,22 @@ from decimal import Decimal
 from pathlib import Path
 
 from flask import Flask, Response, abort, flash, g, render_template, request, redirect, session, url_for
+from werkzeug.security import check_password_hash
 
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=os.environ.get("GYM_SECRET_KEY"),
     DATABASE=Path(app.instance_path) / "gym.sqlite3",
+    SESSION_COOKIE_NAME="gym_register_session",
+    SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+    ADMIN_PASSWORD_HASH=os.environ.get("GYM_ADMIN_PASSWORD_HASH") or (
+        "scrypt:32768:8:1$gTnVShU0hwd4vmHZ$25eee698422b05a047330e6f219aaf425abcbb938ba3590655b91e5420760cf8639c0d5eb1f21ae3d73e56b1e0c92cbb1a318d35b2577bf91a0f604a077b6669"
+    ),
 )
 SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
+ADMIN_USERNAME = "admin"
 METHODS = ("Cash", "UPI", "Card", "Bank transfer")
 STATUSES = ("Active", "Expiring soon", "Expired", "Upcoming", "No plan")
 
@@ -56,7 +64,11 @@ def template_values():
 
 
 @app.before_request
-def check_csrf():
+def protect_forms_and_pages():
+    if request.endpoint is None or request.endpoint == "static":
+        return None
+    if request.endpoint != "login" and session.get("operator") != ADMIN_USERNAME:
+        return redirect(url_for("login"), code=303)
     if request.method == "POST":
         expected = session.get("csrf")
         submitted = request.form.get("csrf", "")
@@ -64,7 +76,41 @@ def check_csrf():
             if request.endpoint == "check_in":
                 flash("Your check-in form expired. Select the member and submit it again.")
                 return redirect(url_for("attendance"), code=303)
+            if request.endpoint == "login":
+                flash("Your sign-in form expired. Please try again.")
+                return redirect(url_for("login"), code=303)
             abort(400, "Reload the form and try again.")
+    return None
+
+
+@app.after_request
+def prevent_private_page_caching(response):
+    if request.endpoint != "static":
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("operator") == ADMIN_USERNAME:
+        return redirect(url_for("overview"), code=303)
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        valid_password = len(password) <= 256 and check_password_hash(app.config["ADMIN_PASSWORD_HASH"], password)
+        if username == ADMIN_USERNAME and valid_password:
+            session.clear()
+            session.permanent = True
+            session["operator"] = ADMIN_USERNAME
+            return redirect(url_for("overview"), code=303)
+        return render_template("login.html", error="Incorrect username or password.", username=username[:100]), 401
+    return render_template("login.html")
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"), code=303)
 
 
 @app.template_filter()

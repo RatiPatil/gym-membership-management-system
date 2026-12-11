@@ -7,8 +7,9 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     {% block scripts %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
 <a class="skip" href="#main">Skip to content</a>
+{% if session.get("operator") %}
 <aside class="sidebar">
     <a class="brand" href="{{ url_for('overview') }}"><span class="brand-mark" aria-hidden="true"><i></i></span><span>FORM &amp; IRON<small>Gym register</small></span></a>
     <nav aria-label="Main navigation">
@@ -18,7 +19,12 @@
         <a href="{{ url_for('payments') }}" {% if request.endpoint in ('payments', 'payment_form', 'balances') %}aria-current="page"{% endif %}><span aria-hidden="true">₹</span> Payments</a>
         <a href="{{ url_for('attendance') }}" {% if request.endpoint == 'attendance' %}aria-current="page"{% endif %}><span aria-hidden="true">✓</span> Attendance</a>
     </nav>
+    <form class="sign-out" method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button type="submit">Sign out</button>
+    </form>
 </aside>
+{% endif %}
 <main id="main">
     {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
     {% block content %}{% endblock %}

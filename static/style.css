@@ -194,3 +194,36 @@ main { padding: 24px clamp(22px, 3vw, 45px) 40px; }
 }
 
 .form-panel .record-form { margin-top: 12px; }
+
+.login-page {
+    display: grid;
+    grid-template-columns: 1fr;
+    place-items: center;
+    background: linear-gradient(110deg, #19142eee, #2b1a4a99),
+                url("gym-hero.webp") center / cover, #19142e;
+}
+.login-page main {
+    width: min(100%, 480px);
+    padding: 22px;
+}
+.login-card {
+    padding: clamp(22px, 5vw, 36px);
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 18px 60px #0b071c66;
+}
+.login-brand { color: #38235a; margin-bottom: 20px; }
+.login-card .record-form { margin-top: 20px; }
+.login-card .error { margin: 14px 0 0; }
+.sign-out { margin-top: auto; padding-top: 18px; }
+.sign-out button {
+    background: transparent;
+    border: 1px solid #62527d;
+    color: #ede4ff;
+    border-radius: 8px;
+    cursor: pointer;
+    font: inherit;
+    font-size: .9rem;
+    padding: 8px 12px;
+}
+.sign-out button:hover { background: #362852; }
