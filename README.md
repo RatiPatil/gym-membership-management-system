@@ -40,7 +40,7 @@ A fresh download starts with an empty register. To move existing records, stop t
 
 ## Operator login
 
-The built-in account is intended for a local demo. The username is `admin` and the password is `Iron!Orbit-94-Violet`. The app stores a password hash and provides a sign-out button. There is no account registration.
+The built-in account is intended for a local demo. The username is `admin` and the password is `Gym123`. The app stores a password hash and provides a sign-out button. There is no account registration.
 
 Keep the default local binding when using real member records. The default demo credentials are public. To use a private password, generate a hash using the Python executable in your virtual environment:
 

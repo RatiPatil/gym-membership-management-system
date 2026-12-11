@@ -22,7 +22,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     ADMIN_PASSWORD_HASH=os.environ.get("GYM_ADMIN_PASSWORD_HASH") or (
-        "scrypt:32768:8:1$gTnVShU0hwd4vmHZ$25eee698422b05a047330e6f219aaf425abcbb938ba3590655b91e5420760cf8639c0d5eb1f21ae3d73e56b1e0c92cbb1a318d35b2577bf91a0f604a077b6669"
+        "scrypt:32768:8:1$2J55ui8YI3oYQ82y$5bf6e7c72200fad071064e3f2f53506e5beacd7dab01bc506333bf08e659a8e49127183964fcebc237cdab3a5195fc057a77ee79771da830118382852804d903"
     ),
 )
 SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
@@ -77,8 +77,7 @@ def protect_forms_and_pages():
                 flash("Your check-in form expired. Select the member and submit it again.")
                 return redirect(url_for("attendance"), code=303)
             if request.endpoint == "login":
-                flash("Your sign-in form expired. Please try again.")
-                return redirect(url_for("login"), code=303)
+                return redirect(url_for("login", retry="session"), code=303)
             abort(400, "Reload the form and try again.")
     return None
 
@@ -104,7 +103,10 @@ def login():
             session["operator"] = ADMIN_USERNAME
             return redirect(url_for("overview"), code=303)
         return render_template("login.html", error="Incorrect username or password.", username=username[:100]), 401
-    return render_template("login.html")
+    error = None
+    if request.args.get("retry") == "session":
+        error = "Your sign-in session expired. Make sure cookies are enabled and try again."
+    return render_template("login.html", error=error)
 
 
 @app.post("/logout")

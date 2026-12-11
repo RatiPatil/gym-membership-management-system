@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Sign in{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='login.js') }}" defer></script>{% endblock %}
 {% block body_class %}login-page{% endblock %}
 {% block content %}
 <section class="login-card" aria-labelledby="login-heading">
@@ -15,6 +16,9 @@
         <input type="text" id="username" name="username" value="{{ username|default('') }}" autocomplete="username" maxlength="100" required>
         <label for="password">Password</label>
         <input type="password" id="password" name="password" autocomplete="current-password" maxlength="256" required>
+        <label class="show-password" hidden>
+            <input type="checkbox" id="show-password"> Show password
+        </label>
         <button class="button" type="submit">Sign in</button>
     </form>
 </section>

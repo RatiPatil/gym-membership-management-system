@@ -227,3 +227,11 @@ main { padding: 24px clamp(22px, 3vw, 45px) 40px; }
     padding: 8px 12px;
 }
 .sign-out button:hover { background: #362852; }
+.login-card .show-password {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 16px;
+    font-size: .9rem;
+}
+.login-card .show-password input { width: auto; margin: 0; accent-color: var(--accent); }
